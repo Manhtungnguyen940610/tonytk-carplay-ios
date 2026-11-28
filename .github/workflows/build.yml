@@ -8,35 +8,43 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compile ARM64 CarPlay App with Xcode
+      - name: Compile ARM64 CarPlay App with swiftc
         working-directory: ios/Film4k
         run: |
-          xcodebuild clean build \
-            -project Film4k.xcodeproj \
-            -target Film4k \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          APP_DIR="Payload/Film4k.app"
+          mkdir -p "$APP_DIR"
 
-          APP_DIR="build/Build/Products/Release-iphoneos/Film4k.app"
+          xcrun --sdk iphoneos swiftc \
+            -target arm64-apple-ios15.0 \
+            -sdk "$SDK_PATH" \
+            -O \
+            -module-name Film4k \
+            Film4kApp.swift \
+            SceneDelegate.swift \
+            CarPlaySceneDelegate.swift \
+            CarPlayWebViewController.swift \
+            ExternalDisplaySceneDelegate.swift \
+            ContentView.swift \
+            -o "$APP_DIR/Film4k"
+
+          cp -f Info.plist "$APP_DIR/Info.plist"
           cp -f Icons/* "$APP_DIR/"
+          echo -n "APPL????" > "$APP_DIR/PkgInfo"
 
-          # Add CFBundleIcons to compiled Info.plist so SpringBoard & CarPlay render TonyTK logo
+          /usr/libexec/PlistBuddy -c "Set :UIApplicationSceneManifest:UISceneConfigurations:CPTemplateApplicationSceneSessionRoleApplication:0:UISceneDelegateClassName Film4k.CarPlaySceneDelegate" "$APP_DIR/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleExternalDisplayNonInteractive:0:UISceneDelegateClassName Film4k.ExternalDisplaySceneDelegate" "$APP_DIR/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneDelegateClassName Film4k.SceneDelegate" "$APP_DIR/Info.plist"
+
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons dict" "$APP_DIR/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon dict" "$APP_DIR/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" "$APP_DIR/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon60x60" "$APP_DIR/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:1 string appstore" "$APP_DIR/Info.plist" || true
 
-          # Ad-hoc sign with CarPlay Maps + Audio entitlements baked into Mach-O LC_CODE_SIGNATURE
           codesign --force --sign - --entitlements Film4k.entitlements --timestamp=none "$APP_DIR"
           codesign -d --entitlements :- "$APP_DIR"
 
-          mkdir -p Payload
-          cp -R "$APP_DIR" Payload/
           zip -qry TonyTK_CarPlay.ipa Payload
           ls -lh TonyTK_CarPlay.ipa
 
