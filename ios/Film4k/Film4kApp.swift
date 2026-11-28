@@ -1,8 +1,9 @@
-import SwiftUI
+import UIKit
 import AVFoundation
 import CarPlay
 
-class AppDelegate: NSObject, UIApplicationDelegate {
+@main
+class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
@@ -50,17 +51,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             )
             config.delegateClass = SceneDelegate.self
             return config
-        }
-    }
-}
-
-@main
-struct Film4kApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-
-    var body: some Scene {
-        Settings {
-            EmptyView()
         }
     }
 }

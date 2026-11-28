@@ -16,7 +16,7 @@ jobs:
           mkdir -p "$APP_DIR"
 
           xcrun --sdk iphoneos swiftc \
-            -target arm64-apple-ios15.0 \
+            -target arm64-apple-ios16.0 \
             -sdk "$SDK_PATH" \
             -O \
             -module-name Film4k \
