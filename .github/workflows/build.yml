@@ -1,0 +1,46 @@
+name: Build TonyTK CarPlay Native IPA
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile ARM64 CarPlay App with Xcode
+        working-directory: ios/Film4k
+        run: |
+          xcodebuild clean build \
+            -project Film4k.xcodeproj \
+            -target Film4k \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+          APP_DIR="build/Build/Products/Release-iphoneos/Film4k.app"
+          cp -f Icons/* "$APP_DIR/"
+
+          # Add CFBundleIcons to compiled Info.plist so SpringBoard & CarPlay render TonyTK logo
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons dict" "$APP_DIR/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon dict" "$APP_DIR/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" "$APP_DIR/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon60x60" "$APP_DIR/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:1 string appstore" "$APP_DIR/Info.plist" || true
+
+          # Ad-hoc sign with CarPlay Maps + Audio entitlements baked into Mach-O LC_CODE_SIGNATURE
+          codesign --force --sign - --entitlements Film4k.entitlements --timestamp=none "$APP_DIR"
+          codesign -d --entitlements :- "$APP_DIR"
+
+          mkdir -p Payload
+          cp -R "$APP_DIR" Payload/
+          zip -qry TonyTK_CarPlay.ipa Payload
+          ls -lh TonyTK_CarPlay.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TonyTK_CarPlay_IPA
+          path: ios/Film4k/TonyTK_CarPlay.ipa
